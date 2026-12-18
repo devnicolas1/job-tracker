@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, ExternalLink } from 'lucide-react';
 
 import { Textarea } from '@/ui/field';
 import { SubmitButton } from '@/ui/submit-button';
@@ -20,6 +20,7 @@ export function NotesForm({ jobId, notes }: { jobId: string; notes: string | nul
         rows={5}
         placeholder="Recruiter contact, interview dates, salary discussed…"
       />
+      <NoteLinks notes={notes} />
       <div className="flex items-center justify-end gap-3">
         {state.status === 'success' && !pending && (
           <span role="status" className="flex items-center gap-1.5 text-sm text-success">
@@ -36,5 +37,28 @@ export function NotesForm({ jobId, notes }: { jobId: string; notes: string | nul
         </SubmitButton>
       </div>
     </form>
+  );
+}
+
+/** Notes often hold links (a shared cover letter, a recruiter's calendar); make them clickable. */
+function NoteLinks({ notes }: { notes: string | null }) {
+  const links = [...new Set(notes?.match(/https?:\/\/[^\s<>"')]+/g) ?? [])];
+  if (links.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {links.map((link) => (
+        <li key={link} className="min-w-0">
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex max-w-full items-center gap-1.5 text-accent hover:underline"
+          >
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{link}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }

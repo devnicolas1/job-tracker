@@ -92,7 +92,8 @@ lowest token cost. Work silently; talk to the user only at the end (or if blocke
    can review the results right away. Never stop an app that is already running.
 
 8. **Report** — a compact table (score, title, company, link from `save_job`), one line on what
-   was dismissed and why, and the link http://localhost:3000/jobs. Nothing else.
+   was dismissed and why, and the run link `search_jobs` returned (`http://localhost:3000/jobs?run=…`),
+   which shows everything this run saved and dismissed. Nothing else.
 
 ## Assessment fields
 

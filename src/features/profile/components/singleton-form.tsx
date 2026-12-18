@@ -37,7 +37,7 @@ export function SingletonForm({
   const { state, pending, onSubmit } = useFormAction(action);
 
   return (
-    <Card id={kind} aria-labelledby={`${kind}-title`} className="scroll-mt-6">
+    <Card id={kind} aria-labelledby={`${kind}-title`} className="scroll-mt-28 xl:scroll-mt-6">
       <CardHeader id={`${kind}-title`} title={title} description={description} />
       <form onSubmit={onSubmit} noValidate>
         <CardBody>

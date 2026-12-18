@@ -3,6 +3,7 @@ import { getDatabase, type AppDatabase } from './db/client';
 import { createJobService, type JobService } from './jobs/service';
 import { createProfileService, type ProfileService } from './profile/service';
 import { createResumeService, type ResumeService } from './resumes/service';
+import { createSearchRunService, type SearchRunService } from './runs/service';
 import { createTailoredResumeService, type TailoredResumeService } from './tailoring/service';
 
 /** Application services, wired once per process and shared by every adapter (web, MCP). */
@@ -11,6 +12,7 @@ export interface Services {
   readonly resumes: ResumeService;
   readonly jobs: JobService;
   readonly tailoredResumes: TailoredResumeService;
+  readonly runs: SearchRunService;
 }
 
 export function createServices(db: AppDatabase, config: Pick<AppConfig, 'resumesDir'>): Services {
@@ -21,6 +23,7 @@ export function createServices(db: AppDatabase, config: Pick<AppConfig, 'resumes
     resumes,
     tailoredResumes,
     jobs: createJobService(db, { tailoring: tailoredResumes }),
+    runs: createSearchRunService(db),
   };
 }
 

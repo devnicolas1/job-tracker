@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import type { JobAssessment, JobStatus } from '@/core/jobs/schemas';
+import type { SearchRunQuery, SearchRunStop } from '@/core/runs/schemas';
 import type { JobPreferences, ProfileBasics, ProfileSection } from '@/core/profile/schemas';
 import type { EmploymentType, ResumeLanguage, WorkplaceType } from '@/core/shared/schemas';
 import type { ResumeTailoring } from '@/core/tailoring/schemas';
@@ -82,14 +83,36 @@ export const jobs = sqliteTable(
     tailoredResume: text({ mode: 'json' }).$type<ResumeTailoring>(),
     coverLetter: text(),
     pitch: text(),
+    /** The agent's reason, when it dismissed the posting. Kept apart from the user's notes. */
+    dismissReason: text(),
+    /** The search run that first found the posting; null for jobs added before runs existed. */
+    runId: text().references(() => searchRuns.id, { onDelete: 'set null' }),
+    /** When the user first opened the job; null means it is still unseen. */
+    viewedAt: integer({ mode: 'timestamp_ms' }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex('jobs_source_external_id_idx').on(table.source, table.externalId),
     index('jobs_status_score_idx').on(table.status, table.matchScore),
+    index('jobs_run_idx').on(table.runId),
   ],
 );
+
+/** One `search_jobs` call by the agent: what it searched and what came back. */
+export const searchRuns = sqliteTable('search_runs', {
+  id: text().primaryKey(),
+  queries: text({ mode: 'json' }).$type<SearchRunQuery[]>().notNull(),
+  sources: text({ mode: 'json' }).$type<string[]>().notNull(),
+  /** Postings returned that were not tracked yet. */
+  newCount: integer().notNull(),
+  /** Postings skipped because they were already tracked or dismissed. */
+  knownCount: integer().notNull(),
+  /** Sources that failed during the run, with the reason. */
+  stoppedSources: text({ mode: 'json' }).$type<SearchRunStop[]>().notNull(),
+  createdAt: timestamps.createdAt,
+});
 
 export type JobRow = typeof jobs.$inferSelect;
 export type ProfileEntryRow = typeof profileEntries.$inferSelect;
 export type ResumeRow = typeof resumes.$inferSelect;
+export type SearchRunRow = typeof searchRuns.$inferSelect;

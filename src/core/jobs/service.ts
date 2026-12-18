@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import type { AppDatabase } from '@/core/db/client';
@@ -43,6 +43,9 @@ function toJob(row: JobRow): Job {
     tailoredResume: row.tailoredResume,
     coverLetter: row.coverLetter,
     pitch: row.pitch,
+    dismissReason: row.dismissReason,
+    runId: row.runId,
+    viewedAt: row.viewedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     statusChangedAt: row.statusChangedAt,
@@ -67,6 +70,9 @@ const summaryColumns = {
   status: jobs.status,
   notes: jobs.notes,
   assessment: jobs.assessment,
+  dismissReason: jobs.dismissReason,
+  runId: jobs.runId,
+  viewedAt: jobs.viewedAt,
   createdAt: jobs.createdAt,
   updatedAt: jobs.updatedAt,
   statusChangedAt: jobs.statusChangedAt,
@@ -78,6 +84,12 @@ export interface DismissedPosting extends Pick<
   'source' | 'externalId' | 'url' | 'title' | 'company'
 > {
   readonly reason?: string;
+}
+
+/** Bookkeeping the adapters pass alongside a save; never part of the agent's input. */
+export interface SaveOptions {
+  /** The search run that found the posting. Recorded only when the job is first added. */
+  readonly runId?: string;
 }
 
 export function createJobService(
@@ -97,6 +109,7 @@ export function createJobService(
   function upsert(
     { assessment, tailoredResume: _input, status, ...posting }: z.output<typeof saveJobSchema>,
     tailoredResume?: ResumeTailoring,
+    { runId }: SaveOptions = {},
   ): { job: Job; created: boolean } {
     const existing = db
       .select({ id: jobs.id })
@@ -113,7 +126,7 @@ export function createJobService(
 
     const row = db
       .insert(jobs)
-      .values({ id: createId(), ...values })
+      .values({ id: createId(), runId, ...values })
       .onConflictDoUpdate({ target: [jobs.source, jobs.externalId], set: values })
       .returning()
       .get();
@@ -122,11 +135,12 @@ export function createJobService(
 
   return {
     list(filter: JobFilter = {}): JobSummary[] {
-      const { statuses, minScore, query, sort, limit } = parseInput(jobFilterSchema, filter);
+      const { statuses, minScore, query, runId, sort, limit } = parseInput(jobFilterSchema, filter);
       const conditions: (SQL | undefined)[] = [
         // Dismissed postings are bookkeeping for the agent; hide them unless asked for.
         statuses?.length ? inArray(jobs.status, statuses) : ne(jobs.status, 'dismissed'),
         minScore === undefined ? undefined : gte(jobs.matchScore, minScore),
+        runId === undefined ? undefined : eq(jobs.runId, runId),
       ];
       if (query) {
         const needle = query.toLowerCase();
@@ -134,6 +148,8 @@ export function createJobService(
           or(
             sql`instr(lower(${jobs.title}), ${needle}) > 0`,
             sql`instr(lower(${jobs.company}), ${needle}) > 0`,
+            sql`instr(lower(${jobs.assessment}), ${needle}) > 0`,
+            sql`instr(lower(${jobs.description}), ${needle}) > 0`,
           ),
         );
       }
@@ -177,6 +193,17 @@ export function createJobService(
       return counts as Record<JobStatus, number>;
     },
 
+    /** New jobs the user hasn't opened yet. */
+    countUnseen(): number {
+      return (
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(jobs)
+          .where(and(eq(jobs.status, 'new'), isNull(jobs.viewedAt)))
+          .get()?.count ?? 0
+      );
+    },
+
     /** Of the given source ids, returns those already tracked (in any status, dismissed included). */
     findKnownExternalIds(source: string, externalIds: readonly string[]): Set<string> {
       if (externalIds.length === 0) return new Set();
@@ -188,27 +215,50 @@ export function createJobService(
       return new Set(rows.map((row) => row.externalId));
     },
 
-    async save(input: unknown): Promise<{ job: Job; created: boolean }> {
+    async save(input: unknown, options?: SaveOptions): Promise<{ job: Job; created: boolean }> {
       const parsed = parseInput(saveJobSchema, input);
       const tailoring =
         parsed.tailoredResume && (await deps.tailoring.prepare(parsed.tailoredResume));
-      return upsert(parsed, tailoring);
+      return upsert(parsed, tailoring, options);
     },
 
     /** Records postings the agent rejected, so they are skipped by future searches. */
-    dismiss(postings: readonly DismissedPosting[]): number {
+    dismiss(postings: readonly DismissedPosting[], options?: SaveOptions): number {
       return db.transaction(() =>
         postings.reduce((count, { reason, ...posting }) => {
-          const { job } = upsert(parseInput(saveJobSchema, { ...posting, status: 'dismissed' }));
+          const { job } = upsert(
+            parseInput(saveJobSchema, { ...posting, status: 'dismissed' }),
+            undefined,
+            options,
+          );
           if (reason) {
             db.update(jobs)
-              .set({ notes: `Dismissed by agent: ${reason}` })
+              .set({ dismissReason: reason.trim().slice(0, 200) })
               .where(eq(jobs.id, job.id))
               .run();
           }
           return count + 1;
         }, 0),
       );
+    },
+
+    /** Marks a job as seen by the user, the first time they open it. */
+    markViewed(id: string): void {
+      db.update(jobs)
+        .set({ viewedAt: new Date() })
+        .where(and(eq(jobs.id, id), isNull(jobs.viewedAt)))
+        .run();
+    },
+
+    /** Moves several jobs to one status; returns how many changed. */
+    updateStatusMany(ids: readonly string[], status: JobStatus): number {
+      parseInput(jobStatusSchema, status);
+      if (ids.length === 0) return 0;
+      return db
+        .update(jobs)
+        .set({ status, statusChangedAt: new Date() })
+        .where(and(inArray(jobs.id, [...ids]), ne(jobs.status, status)))
+        .run().changes;
     },
 
     updateStatus(id: string, status: JobStatus): Job {

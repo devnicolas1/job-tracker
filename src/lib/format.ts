@@ -75,3 +75,23 @@ export function formatDay(date: Date | string, now = new Date()): string {
     day,
   );
 }
+
+const shortDateFormatter = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
+const shortDateYearFormatter = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+/** "Oct 29", or "Oct 29, 2025" when it isn't this year. */
+export function formatShortDate(date: Date | string, now = new Date()): string {
+  const day = new Date(date);
+  return (
+    day.getFullYear() === now.getFullYear() ? shortDateFormatter : shortDateYearFormatter
+  ).format(day);
+}
+
+const timeFormatter = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' });
+
+/** "3:05 PM". */
+export const formatTime = (date: Date | string) => timeFormatter.format(new Date(date));

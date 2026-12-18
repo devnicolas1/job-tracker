@@ -88,6 +88,9 @@ export interface Job extends JobPosting {
   readonly tailoredResume: ResumeTailoring | null;
   readonly coverLetter: string | null;
   readonly pitch: string | null;
+  readonly dismissReason: string | null;
+  readonly runId: string | null;
+  readonly viewedAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly statusChangedAt: Date;
@@ -100,7 +103,9 @@ export type JobSummary = Omit<Job, 'description' | 'tailoredResume' | 'coverLett
 export const jobFilterSchema = z.object({
   statuses: z.array(jobStatusSchema).optional(),
   minScore: z.int().min(0).max(100).optional(),
+  /** Matches title, company, the agent's assessment and the posting text. */
   query: z.string().trim().max(200).optional(),
+  runId: z.string().min(1).max(64).optional(),
   /** `score` (default): best match first. `newest`: most recently added first. */
   sort: z.enum(['score', 'newest']).optional(),
   limit: z.int().min(1).max(500).optional(),

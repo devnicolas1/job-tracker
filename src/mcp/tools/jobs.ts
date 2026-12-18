@@ -34,8 +34,13 @@ interface Dependencies {
 }
 
 export function registerJobTools(server: McpServer, { services, cache, config }: Dependencies) {
-  const { jobs, profiles } = services;
+  const { jobs, profiles, runs } = services;
   const jobLink = (id: string) => `${config.webUrl}/jobs/${id}`;
+  /**
+   * The latest search_jobs call of this session. Jobs saved or dismissed after it are recorded as
+   * found by it, so the app can show what each run turned up and what the agent threw away.
+   */
+  let currentRunId: string | undefined;
 
   /** Posting data seen earlier this session, fetching the full posting only if it wasn't opened. */
   async function resolvePosting(source: JobSourceId, externalId: string) {
@@ -51,7 +56,7 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
     description:
       'Runs searches on job boards (all of them unless `sources` is given) and returns one line ' +
       'per new posting, grouped by source: `externalId | title | company | location | posted | ' +
-      'salary`. Already tracked or dismissed postings and duplicates are skipped. Pass the ' +
+      'salary`, after a link to the run in the app. Already tracked or dismissed postings and duplicates are skipped. Pass the ' +
       "group's source to get_job_posting / save_job / dismiss_jobs.",
     input: z.object({
       queries: z
@@ -75,6 +80,9 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
       const targets = profiles.getProfile().preferences.companyBoards;
       const blocks: string[] = [];
       const empty: string[] = [];
+      const stopped: { source: string; reason: string }[] = [];
+      let newCount = 0;
+      let knownCount = 0;
 
       for (const sourceId of sources) {
         const source = getJobSource(sourceId);
@@ -95,6 +103,7 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
           } catch (error) {
             if (!(error instanceof SourceUnavailableError)) throw error;
             lines.push(`(stopped: ${error.message})`);
+            stopped.push({ source: sourceId, reason: error.message.slice(0, 300) });
             break;
           }
 
@@ -115,6 +124,8 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
           }
         }
 
+        newCount += seen.size;
+        knownCount += skipped;
         if (lines.length === 0) empty.push(sourceId);
         else
           blocks.push(
@@ -123,7 +134,15 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
       }
 
       if (empty.length) blocks.push(`No new matches: ${empty.join(', ')}`);
-      return blocks.join('\n\n');
+      const run = runs.create({
+        queries,
+        sources,
+        newCount,
+        knownCount,
+        stoppedSources: stopped,
+      });
+      currentRunId = run.id;
+      return [`Run [${run.id}]: ${config.webUrl}/jobs?run=${run.id}`, ...blocks].join('\n\n');
     },
   });
 
@@ -174,13 +193,10 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
     }),
     run: async ({ source, externalId, posting, ...rest }) => {
       const fetched = isKnownSource(source) ? await resolvePosting(source, externalId) : {};
-      const { job, created } = await jobs.save({
-        ...fetched,
-        ...posting,
-        ...rest,
-        source,
-        externalId,
-      });
+      const { job, created } = await jobs.save(
+        { ...fetched, ...posting, ...rest, source, externalId },
+        { runId: currentRunId },
+      );
       return `${created ? 'Saved' : 'Updated'} [${job.id}] ${job.title} — ${job.company}: ${jobLink(job.id)}`;
     },
   });
@@ -223,7 +239,7 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
           reason,
         };
       });
-      return `Dismissed ${jobs.dismiss(postings)} posting(s).`;
+      return `Dismissed ${jobs.dismiss(postings, { runId: currentRunId })} posting(s).`;
     },
   });
 

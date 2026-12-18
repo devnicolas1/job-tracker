@@ -15,6 +15,20 @@
       "when": 1793495989867,
       "tag": "0001_application_texts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797555334268,
+      "tag": "0002_search_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797555334754,
+      "tag": "0003_move_dismiss_reasons",
+      "breakpoints": true
     }
   ]
 }

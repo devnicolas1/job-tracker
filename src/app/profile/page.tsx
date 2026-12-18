@@ -29,13 +29,17 @@ export default function ProfilePage() {
         description="Everything about your career, in one place. It is the only source of facts the agent may put on a résumé: the more complete it is, the better the matches."
       />
       <div className="grid gap-8 xl:grid-cols-[11rem_minmax(0,1fr)]">
-        <nav aria-label="Profile sections" className="hidden xl:block">
-          <ul className="sticky top-10 flex flex-col gap-0.5 text-sm">
+        {/* Below xl: a sticky row of section chips; from xl: a sticky column beside the forms. */}
+        <nav
+          aria-label="Profile sections"
+          className="sticky top-14 z-10 -mx-4 bg-canvas/95 px-4 py-2 backdrop-blur md:top-0 xl:static xl:mx-0 xl:bg-transparent xl:p-0 xl:backdrop-blur-none"
+        >
+          <ul className="flex [scrollbar-width:none] gap-1 overflow-x-auto text-sm xl:sticky xl:top-10 xl:flex-col xl:gap-0.5 xl:overflow-visible">
             {anchors.map((anchor) => (
               <li key={anchor.id}>
                 <a
                   href={`#${anchor.id}`}
-                  className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-muted hover:bg-surface-muted hover:text-text"
+                  className="flex shrink-0 items-center justify-between gap-2 rounded-md px-2.5 py-1.5 whitespace-nowrap text-muted hover:bg-surface-muted hover:text-text"
                 >
                   {anchor.label}
                   {anchor.count !== undefined && (

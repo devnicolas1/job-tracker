@@ -69,3 +69,11 @@ export async function deleteJobAction(id: unknown): Promise<ActionState> {
     },
   );
 }
+
+export async function updateJobsStatusAction(ids: unknown, status: unknown): Promise<ActionState> {
+  const parsedIds = parseInput(z.array(idSchema).min(1).max(500), ids);
+  return runAction(
+    () => getServices().jobs.updateStatusMany(parsedIds, parseInput(jobStatusSchema, status)),
+    { revalidate: ['/jobs', '/resumes'] },
+  );
+}

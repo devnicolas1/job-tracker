@@ -33,7 +33,7 @@ export function SectionEditor({
   };
 
   return (
-    <Card id={section} aria-labelledby={`${section}-title`} className="scroll-mt-6">
+    <Card id={section} aria-labelledby={`${section}-title`} className="scroll-mt-28 xl:scroll-mt-6">
       <CardHeader
         id={`${section}-title`}
         title={
