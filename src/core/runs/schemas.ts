@@ -13,7 +13,7 @@ export const searchRunStopSchema = z.object({
 export type SearchRunStop = z.infer<typeof searchRunStopSchema>;
 
 export const createSearchRunSchema = z.object({
-  queries: z.array(searchRunQuerySchema).min(1).max(20),
+  queries: z.array(searchRunQuerySchema).min(1),
   sources: z.array(z.string().min(1).max(40)).min(1).max(20),
   newCount: z.int().min(0),
   knownCount: z.int().min(0),

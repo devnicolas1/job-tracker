@@ -66,8 +66,7 @@ export function registerJobTools(server: McpServer, { services, cache, config }:
             location: z.string().trim().max(120).optional(),
           }),
         )
-        .min(1)
-        .max(6),
+        .min(1),
       sources: z.array(z.enum(JOB_SOURCE_IDS)).min(1).optional(),
       workplaceTypes: z.array(workplaceTypeSchema).optional(),
       experienceLevels: z.array(z.enum(EXPERIENCE_LEVELS)).optional(),

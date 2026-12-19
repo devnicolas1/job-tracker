@@ -12,8 +12,8 @@ lowest token cost. Work silently; talk to the user only at the end (or if blocke
 ## Budget rules (follow strictly)
 
 - Call `get_profile` **once**. Never fetch it again in this run.
-- Run all searches in **one** `search_jobs` call (up to 6 queries). It searches every job board
-  at once; pass `sources` only to narrow it.
+- Run all searches in **one** `search_jobs` call, with as many queries as the profile needs. It
+  searches every job board at once; pass `sources` only to narrow it.
 - Triage from the one-line search results. Open (`get_job_posting`) only postings that survive
   triage — at most **2× the target** count. Use `maxChars: 4000`.
 - Never open job pages in a browser or with a web-fetch tool: the MCP tools are far cheaper.
@@ -29,18 +29,18 @@ lowest token cost. Work silently; talk to the user only at the end (or if blocke
    to fill in their profile at http://localhost:3000/profile (or offer the `import-resume` skill).
    Target count: from the user's argument, else **8**.
 
-2. **Plan queries** from preferences (fall back to the profile headline and recent titles):
-   - **Stacks:** one query per main language or framework the user works in professionally
-     (`keywords` preference, else the profile's experience technologies) — every one of them,
-     not just the headline stack (e.g. "React", "TypeScript" **and** "Go"). Use one word each:
-     boards require every query word in the title or description (developer/senior/pleno/remote
-     are ignored), so "Node Express" misses a Node job that names NestJS or Fastify.
-   - **Locations:** pair each stack with every place the user can work from: the country they
-     live in (from the profile location, e.g. "Poland" — remote jobs restricted to a country
-     never match "Worldwide") and "Worldwide" for remote-anywhere roles. A city ("Kraków")
-     only finds on-site/hybrid jobs there, so add it only when the user wants those.
-   - Up to 6 queries: stacks × locations. When that is too many, keep every stack in the user's
-     home country and in "Worldwide" and merge the rest.
+2. **Decide what to search** from the whole profile: preferences, experience, projects and skills.
+   There is no query limit; cover everything the user could realistically be hired for.
+   - **Keywords:** the `keywords` preference, plus the other languages, frameworks, platforms and
+     specialties the user has real professional experience with (e.g. "React", "Go",
+     "Kubernetes", "payments"). Skip generic tools every posting mentions (Git, Linux, REST).
+     Use one word each: boards require every query word in the title or description
+     (developer/senior/pleno/remote are ignored), so "Node Express" misses a Node job that names
+     NestJS or Fastify.
+   - **Locations:** search each keyword everywhere the user accepts work. For remote, that is both
+     "Worldwide" and the country they live in, because boards list country-restricted remote jobs
+     only under that country. For hybrid or on-site, add the cities they accept. This is only
+     about finding postings: never score one location above another unless the user asks for it.
    - `workplaceTypes` and `postedWithin: "week"` (use `"day"` if the user runs this daily).
    - `experienceLevels` from seniority: junior→`entry`, mid→`associate`+`mid-senior`,
      senior/staff/principal/lead→`mid-senior`, manager→`mid-senior`+`director`.
